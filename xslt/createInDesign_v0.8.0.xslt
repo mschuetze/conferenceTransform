@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- v0.6.1 -->
+<!-- v0.8.0 -->
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
     xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:aid="http://ns.adobe.com/AdobeInDesign/4.0/"
     xmlns:px="http://www.publishingx.de"
@@ -237,6 +237,7 @@ Es werden alle Varianten als einzelne Datei erstellt => 12 Dateien.
                     <xsl:with-param name="date" select="false()"/>
                     <xsl:with-param name="room" select="false()"/>
                     <xsl:with-param name="isSoMe" select="true()"/>
+                    <xsl:with-param name="includeStartDate" select="true()"/>
                     <xsl:with-param name="preserveTrailing" select="false()"/>
                 </xsl:apply-templates>
             </result>
@@ -296,6 +297,7 @@ Timetable – Raumplan-->
         <xsl:param name="date"/>
         <xsl:param name="room"/>
         <xsl:param name="isSoMe"/>
+        <xsl:param name="includeStartDate" select="false()"/>
         <xsl:param name="preserveTrailing" select="false()"/>
 
         <xsl:for-each-group select="session" group-by="startDate">
@@ -343,6 +345,7 @@ Timetable – Raumplan-->
                                 <xsl:with-param name="date" select="$date"/>
                                 <xsl:with-param name="room" select="$room"/>
                                 <xsl:with-param name="isSoMe" select="$isSoMe"/>
+                                <xsl:with-param name="includeStartDate" select="$includeStartDate"/>
                                 <xsl:with-param name="preserveTrailing" select="$preserveTrailing"/>
                             </xsl:apply-templates>
                         </item>
@@ -353,6 +356,7 @@ Timetable – Raumplan-->
                             <xsl:with-param name="date" select="$date"/>
                             <xsl:with-param name="room" select="$room"/>
                             <xsl:with-param name="isSoMe" select="$isSoMe"/>
+                            <xsl:with-param name="includeStartDate" select="$includeStartDate"/>
                             <xsl:with-param name="preserveTrailing" select="$preserveTrailing"/>
                         </xsl:apply-templates>
                     </xsl:otherwise>
@@ -365,6 +369,7 @@ Timetable – Raumplan-->
         <xsl:param name="date"/>
         <xsl:param name="room"/>
         <xsl:param name="isSoMe"/>
+        <xsl:param name="includeStartDate" select="false()"/>
         <xsl:param name="preserveTrailing" select="false()"/>
 
         <item>
@@ -372,6 +377,19 @@ Timetable – Raumplan-->
                 <uniqueId>
                     <xsl:value-of select="uniqueId"/>
                 </uniqueId>
+            </xsl:if>
+            <xsl:if test="$includeStartDate">
+                <startDate>
+                    <xsl:value-of select="
+                        px:adjust-dateTime-to-local-time(
+                            xs:dateTime(
+                                if (matches(startDate, '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'))
+                                then concat(startDate, ':00')
+                                else startDate
+                            )
+                        )
+                    "/>
+                </startDate>
             </xsl:if>
 
             <!-- Titel generieren -->
