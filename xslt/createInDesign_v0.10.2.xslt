@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- v0.8.0 -->
+<!-- v0.10.2 -->
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
     xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:aid="http://ns.adobe.com/AdobeInDesign/4.0/"
     xmlns:px="http://www.publishingx.de"
@@ -233,6 +233,18 @@ Es werden alle Varianten als einzelne Datei erstellt => 12 Dateien.
             select="concat('file:///', $p-folder-out, '/SoMe_Workshops_ohneDatum_ohneRaueme_ohneAbstract--', $sourceFileNameSuffix, '.xml')"/>
         <xsl:result-document href="{$outPath}">
             <result is_array="true">
+                <xsl:for-each select="/conferences//conferenceData/conference">
+                    <xsl:variable name="conferenceLongitude" select="number(locationLong)"/>
+                    <xsl:if test="px:time-format-for-longitude($conferenceLongitude) = 'default'">
+                        <xsl:message>
+                            <xsl:text>No regional date/time format configured for conference </xsl:text>
+                            <xsl:value-of select="shortname"/>
+                            <xsl:text> at longitude </xsl:text>
+                            <xsl:value-of select="locationLong"/>
+                            <xsl:text>; retaining the ISO date and 24-hour time format.</xsl:text>
+                        </xsl:message>
+                    </xsl:if>
+                </xsl:for-each>
                 <xsl:apply-templates select="//workshops">
                     <xsl:with-param name="date" select="false()"/>
                     <xsl:with-param name="room" select="false()"/>
@@ -379,17 +391,58 @@ Timetable – Raumplan-->
                 </uniqueId>
             </xsl:if>
             <xsl:if test="$includeStartDate">
-                <startDate>
-                    <xsl:value-of select="
-                        px:adjust-dateTime-to-local-time(
-                            xs:dateTime(
-                                if (matches(startDate, '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'))
-                                then concat(startDate, ':00')
-                                else startDate
-                            )
+                <xsl:variable name="conferenceId" select="string((conferenceId)[1])"/>
+                <xsl:variable name="conference" select="/conferences//conferenceData/conference[uniqueId = $conferenceId][1]"/>
+                <xsl:variable name="longitude" select="number($conference/locationLong)"/>
+                <xsl:variable name="timeLocale" select="px:time-format-for-longitude($longitude)"/>
+                <xsl:variable name="localStartDate" select="
+                    px:adjust-dateTime-to-local-time(
+                        xs:dateTime(
+                            if (matches(startDate, '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'))
+                            then concat(startDate, ':00')
+                            else startDate
                         )
-                    "/>
-                </startDate>
+                    )
+                "/>
+                <xsl:variable name="localEndDate" select="
+                    px:adjust-dateTime-to-local-time(
+                        xs:dateTime(
+                            if (matches(endDate, '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$'))
+                            then concat(endDate, ':00')
+                            else endDate
+                        )
+                    )
+                "/>
+                <xsl:variable name="startClock" select="format-dateTime($localStartDate, if ($timeLocale = 'US') then '[h1]:[m01]' else '[H01]:[m01]')"/>
+                <xsl:variable name="endClock" select="format-dateTime($localEndDate, if ($timeLocale = 'US') then '[h1]:[m01]' else '[H01]:[m01]')"/>
+                <xsl:variable name="startTime" select="if ($timeLocale = 'US') then concat($startClock, ' ', if (hours-from-dateTime($localStartDate) lt 12) then 'AM' else 'PM') else $startClock"/>
+                <xsl:variable name="endTime" select="if ($timeLocale = 'US') then concat($endClock, ' ', if (hours-from-dateTime($localEndDate) lt 12) then 'AM' else 'PM') else $endClock"/>
+                <xsl:variable name="spaceBeforeDash" select="matches(substring($startTime, string-length($startTime), 1), '[Mm0234568]')"/>
+                <xsl:variable name="spaceAfterDash" select="matches(substring($endTime, 1, 1), '[0234568]')"/>
+                <date>
+                    <xsl:choose>
+                        <xsl:when test="$timeLocale = 'DE'">
+                            <xsl:value-of select="concat(format-dateTime($localStartDate, '[D1].'), ' ', px:month-abbreviation($localStartDate, $timeLocale), ' ', format-dateTime($localStartDate, '[Y0001]'))"/>
+                        </xsl:when>
+                        <xsl:when test="$timeLocale = 'US'">
+                            <xsl:value-of select="concat(px:month-abbreviation($localStartDate, $timeLocale), ' ', format-dateTime($localStartDate, '[D1],'), ' ', format-dateTime($localStartDate, '[Y0001]'))"/>
+                        </xsl:when>
+                        <xsl:when test="$timeLocale = 'UK'">
+                            <xsl:value-of select="concat(format-dateTime($localStartDate, '[D1]'), ' ', px:month-abbreviation($localStartDate, $timeLocale), ' ', format-dateTime($localStartDate, '[Y0001]'))"/>
+                        </xsl:when>
+                        <xsl:otherwise>
+                            <xsl:value-of select="format-dateTime($localStartDate, '[Y0001]-[M01]-[D01]')"/>
+                        </xsl:otherwise>
+                    </xsl:choose>
+                </date>
+                <time>
+                    <xsl:value-of select="$startTime"/>
+                    <xsl:if test="$spaceBeforeDash"><xsl:text>&#x2009;</xsl:text></xsl:if>
+                    <xsl:text>–</xsl:text>
+                    <xsl:if test="$spaceAfterDash"><xsl:text>&#x2009;</xsl:text></xsl:if>
+                    <xsl:value-of select="$endTime"/>
+                    <xsl:if test="$timeLocale = 'DE'"><xsl:text> Uhr</xsl:text></xsl:if>
+                </time>
             </xsl:if>
 
             <!-- Titel generieren -->
@@ -869,6 +922,31 @@ Timetable – Raumplan-->
             </conference>
         </Zelle>
     </xsl:template>
+
+    <!-- Longitude bands cover the currently supported conference venues. -->
+    <xsl:function name="px:time-format-for-longitude" as="xs:string">
+        <xsl:param name="longitude" as="xs:double"/>
+        <xsl:choose>
+            <xsl:when test="$longitude ge -125 and $longitude le -66">US</xsl:when>
+            <xsl:when test="$longitude ge -8 and $longitude le 2">UK</xsl:when>
+            <xsl:when test="$longitude ge 5 and $longitude le 16">DE</xsl:when>
+            <xsl:otherwise>default</xsl:otherwise>
+        </xsl:choose>
+    </xsl:function>
+
+    <xsl:function name="px:month-abbreviation" as="xs:string">
+        <xsl:param name="DATETIMEIN" as="xs:dateTime"/>
+        <xsl:param name="locale" as="xs:string"/>
+        <xsl:variable name="month" select="month-from-dateTime($DATETIMEIN)"/>
+        <xsl:choose>
+            <xsl:when test="$locale = 'DE'">
+                <xsl:sequence select="('Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.')[$month]"/>
+            </xsl:when>
+            <xsl:otherwise>
+                <xsl:sequence select="('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')[$month]"/>
+            </xsl:otherwise>
+        </xsl:choose>
+    </xsl:function>
 
     <!-- adjusts a dateTime to UK local time account for GMT/BST -->
     <xsl:function name="px:adjust-dateTime-to-local-time"  as="xs:dateTime">
