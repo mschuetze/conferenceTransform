@@ -8,7 +8,7 @@
 - Bereinigt HTML-Tags und bestimmte HTML-Entities in Beschreibungen.
 - Filtert Sessions anhand ihres Startzeitpunkts auf einen angegebenen Zeitraum und sortiert die Einträge.
 - Entfernt abschließende eckige Klammerzusätze samt Inhalt aus Talktiteln.
-- Formatiert Datums- und Zeitangaben in den Ausgaben mit Datum abhängig vom Längengrad des Veranstaltungsorts: US-Format mit 12-Stunden-Uhrzeit und AM/PM, britisches und deutsches Format mit 24-Stunden-Uhrzeit. Für nicht unterstützte Regionen bleiben ISO-Datum und 24-Stunden-Uhrzeit erhalten; eine Warnung wird ausgegeben.
+- Formatiert Startdatum und -zeit der Workshops in der Social-Media-Ausgabe (`SoMe_Workshops_…`) abhängig vom Längengrad des Veranstaltungsorts: US-Format mit 12-Stunden-Uhrzeit und AM/PM, britisches und deutsches Format mit 24-Stunden-Uhrzeit. Für nicht unterstützte Regionen bleiben ISO-Datum und 24-Stunden-Uhrzeit erhalten; eine Warnung wird ausgegeben.
 - Erzeugt bis zu 20 XML-Ausgabedateien: Namenslisten, Keynotes, Sessions und Workshops in unterschiedlichen Varianten (mit/ohne Datum und Raum), Social-Media-Varianten sowie Tabellen für Raum- und Zeitpläne.
 
 ## Voraussetzungen
