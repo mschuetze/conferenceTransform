@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- v0.10.2 -->
+<!-- v0.10.3 -->
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
     xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:aid="http://ns.adobe.com/AdobeInDesign/4.0/"
     xmlns:px="http://www.publishingx.de"
@@ -449,16 +449,16 @@ Timetable – Raumplan-->
             <title>
                 <xsl:choose>
                     <xsl:when test="$isSoMe">
-                        <xsl:value-of select="
+                        <xsl:value-of select="px:strip-trailing-bracketed-text(
                             replace(
                                 replace(name, '^Workshop: ', ''),
                                 '\s*\[((Montag)|(Dienstag)|(Mittwoch)|(Donnerstag)|(Freitag)|(Monday)|(Tuesday)|(Wednesday)|(Thursday)|(Friday)),?.*?\]',
                                 ''
                             )
-                        "/>
+                        )"/>
                     </xsl:when>
                     <xsl:otherwise>
-                        <xsl:value-of select="name"/>
+                        <xsl:value-of select="px:strip-trailing-bracketed-text(name)"/>
                     </xsl:otherwise>
                 </xsl:choose>
                 <xsl:if test="$preserveTrailing"><xsl:text>&#x0A;</xsl:text></xsl:if>
@@ -648,7 +648,7 @@ Timetable – Raumplan-->
         </Zelle>
         <Zelle aid:table="cell" aid:crows="1" aid:ccols="1" aid:ccolwidth="192.12519685030313">
             <title>
-                <xsl:value-of select="name"/>
+                <xsl:value-of select="px:strip-trailing-bracketed-text(name)"/>
             </title>
             <xsl:text>&#x0A;</xsl:text>
             <xsl:apply-templates select="speakers" mode="table"/>
@@ -719,7 +719,7 @@ Timetable – Raumplan-->
         <xsl:param name="trim" select="false()"/>
         <Zelle aid:table="cell" aid:crows="1" aid:ccols="1" aid:ccolwidth="201.25984251968504">
             <title>
-                <xsl:value-of select="name"/>
+                <xsl:value-of select="px:strip-trailing-bracketed-text(name)"/>
             </title>
         </Zelle>
         <Zelle aid:table="cell" aid:crows="1" aid:ccols="1" aid:ccolwidth="172.91338582677167">
@@ -808,7 +808,7 @@ Timetable – Raumplan-->
         <xsl:param name="trim" select="false()"/>
         <Zelle aid:table="cell" aid:crows="1" aid:ccols="1">
             <title>
-                <xsl:value-of select="name"/>
+                <xsl:value-of select="px:strip-trailing-bracketed-text(name)"/>
             </title>
         </Zelle>
         <Zelle aid:table="cell" aid:crows="1" aid:ccols="1">
@@ -899,7 +899,7 @@ Timetable – Raumplan-->
         <xsl:param name="trim" select="false()"/>
         <Zelle aid:table="cell" aid:crows="1" aid:ccols="1" aid:ccolwidth="172.91338582677167">
             <title>
-                <xsl:value-of select="name"/>
+                <xsl:value-of select="px:strip-trailing-bracketed-text(name)"/>
             </title>
         </Zelle>
         <Zelle aid:table="cell" aid:crows="1" aid:ccols="1" aid:ccolwidth="172.91338582677167">
@@ -922,6 +922,11 @@ Timetable – Raumplan-->
             </conference>
         </Zelle>
     </xsl:template>
+
+    <xsl:function name="px:strip-trailing-bracketed-text" as="xs:string?">
+        <xsl:param name="title" as="xs:string?"/>
+        <xsl:sequence select="replace($title, '\s*\[[^\]]*\]\s*$', '')"/>
+    </xsl:function>
 
     <!-- Longitude bands cover the currently supported conference venues. -->
     <xsl:function name="px:time-format-for-longitude" as="xs:string">
