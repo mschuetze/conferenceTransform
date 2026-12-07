@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- v0.10.3 -->
+<!-- v0.10.4 -->
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
     xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:aid="http://ns.adobe.com/AdobeInDesign/4.0/"
     xmlns:px="http://www.publishingx.de"
@@ -413,10 +413,8 @@ Timetable – Raumplan-->
                         )
                     )
                 "/>
-                <xsl:variable name="startClock" select="format-dateTime($localStartDate, if ($timeLocale = 'US') then '[h1]:[m01]' else '[H01]:[m01]')"/>
-                <xsl:variable name="endClock" select="format-dateTime($localEndDate, if ($timeLocale = 'US') then '[h1]:[m01]' else '[H01]:[m01]')"/>
-                <xsl:variable name="startTime" select="if ($timeLocale = 'US') then concat($startClock, ' ', if (hours-from-dateTime($localStartDate) lt 12) then 'AM' else 'PM') else $startClock"/>
-                <xsl:variable name="endTime" select="if ($timeLocale = 'US') then concat($endClock, ' ', if (hours-from-dateTime($localEndDate) lt 12) then 'AM' else 'PM') else $endClock"/>
+                <xsl:variable name="startTime" select="px:format-time($localStartDate, $timeLocale)"/>
+                <xsl:variable name="endTime" select="px:format-time($localEndDate, $timeLocale)"/>
                 <xsl:variable name="spaceBeforeDash" select="matches(substring($startTime, string-length($startTime), 1), '[Mm0234568]')"/>
                 <xsl:variable name="spaceAfterDash" select="matches(substring($endTime, 1, 1), '[0234568]')"/>
                 <date>
@@ -926,6 +924,25 @@ Timetable – Raumplan-->
     <xsl:function name="px:strip-trailing-bracketed-text" as="xs:string?">
         <xsl:param name="title" as="xs:string?"/>
         <xsl:sequence select="replace($title, '\s*\[[^\]]*\]\s*$', '')"/>
+    </xsl:function>
+
+    <xsl:function name="px:format-time" as="xs:string">
+        <xsl:param name="dateTime" as="xs:dateTime"/>
+        <xsl:param name="locale" as="xs:string"/>
+        <xsl:variable name="clockFormat" select="
+            if ($locale = 'US') then '[h1]:[m01]'
+            else if ($locale = 'UK') then '[h1].[m01]'
+            else '[H01]:[m01]'
+        "/>
+        <xsl:variable name="clock" select="format-dateTime($dateTime, $clockFormat)"/>
+        <xsl:choose>
+            <xsl:when test="$locale = 'US' or $locale = 'UK'">
+                <xsl:sequence select="concat($clock, ' ', if (hours-from-dateTime($dateTime) lt 12) then 'am' else 'pm')"/>
+            </xsl:when>
+            <xsl:otherwise>
+                <xsl:sequence select="$clock"/>
+            </xsl:otherwise>
+        </xsl:choose>
     </xsl:function>
 
     <!-- Longitude bands cover the currently supported conference venues. -->
