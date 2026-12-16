@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- v0.10.4 -->
+<!-- v0.11.1 -->
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
     xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:aid="http://ns.adobe.com/AdobeInDesign/4.0/"
     xmlns:px="http://www.publishingx.de"
@@ -235,13 +235,16 @@ Es werden alle Varianten als einzelne Datei erstellt => 12 Dateien.
             <result is_array="true">
                 <xsl:for-each select="/conferences//conferenceData/conference">
                     <xsl:variable name="conferenceLongitude" select="number(locationLong)"/>
-                    <xsl:if test="px:time-format-for-longitude($conferenceLongitude) = 'default'">
-                        <xsl:message>
-                            <xsl:text>No regional date/time format configured for conference </xsl:text>
+                    <xsl:variable name="conferenceLatitude" select="number(locationLat)"/>
+                    <xsl:if test="px:region-for-coordinates($conferenceLongitude, $conferenceLatitude) = 'default'">
+                        <xsl:message terminate="yes">
+                            <xsl:text>No regional date/time configuration for conference </xsl:text>
                             <xsl:value-of select="shortname"/>
-                            <xsl:text> at longitude </xsl:text>
+                            <xsl:text> at latitude </xsl:text>
+                            <xsl:value-of select="locationLat"/>
+                            <xsl:text>, longitude </xsl:text>
                             <xsl:value-of select="locationLong"/>
-                            <xsl:text>; retaining the ISO date and 24-hour time format.</xsl:text>
+                            <xsl:text>.</xsl:text>
                         </xsl:message>
                     </xsl:if>
                 </xsl:for-each>
@@ -391,10 +394,11 @@ Timetable – Raumplan-->
                 </uniqueId>
             </xsl:if>
             <xsl:if test="$includeStartDate">
-                <xsl:variable name="conferenceId" select="string((conferenceId)[1])"/>
-                <xsl:variable name="conference" select="/conferences//conferenceData/conference[uniqueId = $conferenceId][1]"/>
+                <xsl:variable name="conference" select="ancestor::source-file//conferenceData/conference[1]"/>
                 <xsl:variable name="longitude" select="number($conference/locationLong)"/>
-                <xsl:variable name="timeLocale" select="px:time-format-for-longitude($longitude)"/>
+                <xsl:variable name="latitude" select="number($conference/locationLat)"/>
+                <xsl:variable name="region" select="px:region-for-coordinates($longitude, $latitude)"/>
+                <xsl:variable name="timeLocale" select="px:locale-for-region($region)"/>
                 <xsl:variable name="localStartDate" select="
                     px:adjust-dateTime-to-local-time(
                         xs:dateTime(
@@ -930,8 +934,8 @@ Timetable – Raumplan-->
         <xsl:param name="dateTime" as="xs:dateTime"/>
         <xsl:param name="locale" as="xs:string"/>
         <xsl:variable name="clockFormat" select="
-            if ($locale = 'US') then '[h1]:[m01]'
-            else if ($locale = 'UK') then '[h1].[m01]'
+            if ($locale = 'US') then '[h01]:[m01]'
+            else if ($locale = 'UK') then '[h01].[m01]'
             else '[H01]:[m01]'
         "/>
         <xsl:variable name="clock" select="format-dateTime($dateTime, $clockFormat)"/>
@@ -945,15 +949,41 @@ Timetable – Raumplan-->
         </xsl:choose>
     </xsl:function>
 
-    <!-- Longitude bands cover the currently supported conference venues. -->
-    <xsl:function name="px:time-format-for-longitude" as="xs:string">
+    <xsl:function name="px:region-for-coordinates" as="xs:string">
         <xsl:param name="longitude" as="xs:double"/>
+        <xsl:param name="latitude" as="xs:double"/>
         <xsl:choose>
-            <xsl:when test="$longitude ge -125 and $longitude le -66">US</xsl:when>
-            <xsl:when test="$longitude ge -8 and $longitude le 2">UK</xsl:when>
-            <xsl:when test="$longitude ge 5 and $longitude le 16">DE</xsl:when>
+            <xsl:when test="$latitude ge 24 and $latitude le 50 and $longitude ge -125 and $longitude le -66">US</xsl:when>
+            <xsl:when test="$latitude ge 49.8 and $latitude le 59 and $longitude ge -8.5 and $longitude le 2">UK</xsl:when>
+            <xsl:when test="$latitude ge 47 and $latitude le 55.2 and $longitude ge 5.5 and $longitude le 15.5">DE</xsl:when>
             <xsl:otherwise>default</xsl:otherwise>
         </xsl:choose>
+    </xsl:function>
+
+    <xsl:function name="px:locale-for-region" as="xs:string">
+        <xsl:param name="region" as="xs:string"/>
+        <xsl:sequence select="$region"/>
+    </xsl:function>
+
+    <xsl:function name="px:utc-offset-for-longitude" as="xs:integer">
+        <xsl:param name="longitude" as="xs:double"/>
+        <xsl:sequence select="xs:integer(floor(($longitude + 7.5) div 15))"/>
+    </xsl:function>
+
+    <xsl:function name="px:timezone-duration" as="xs:dayTimeDuration">
+        <xsl:param name="offsetHours" as="xs:integer"/>
+        <xsl:sequence select="xs:dayTimeDuration(concat(if ($offsetHours lt 0) then '-PT' else 'PT', abs($offsetHours), 'H'))"/>
+    </xsl:function>
+
+    <xsl:function name="px:timezone-suffix" as="xs:string">
+        <xsl:param name="offsetHours" as="xs:integer"/>
+        <xsl:sequence select="concat(if ($offsetHours lt 0) then '-' else '+', format-number(abs($offsetHours), '00'), ':00')"/>
+    </xsl:function>
+
+    <xsl:function name="px:weekday-number" as="xs:integer">
+        <xsl:param name="date" as="xs:date"/>
+        <xsl:variable name="weekday" select="lower-case(format-date($date, '[Fn, 2-2]', 'en', (), ()))"/>
+        <xsl:sequence select="xs:integer(index-of(('su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'), $weekday)[1] - 1)"/>
     </xsl:function>
 
     <xsl:function name="px:month-abbreviation" as="xs:string">
@@ -966,6 +996,63 @@ Timetable – Raumplan-->
             </xsl:when>
             <xsl:otherwise>
                 <xsl:sequence select="('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')[$month]"/>
+            </xsl:otherwise>
+        </xsl:choose>
+    </xsl:function>
+
+    <xsl:function name="px:adjust-dateTime-to-region-time" as="xs:dateTime">
+        <xsl:param name="dateTime" as="xs:dateTime"/>
+        <xsl:param name="region" as="xs:string"/>
+        <xsl:param name="longitude" as="xs:double"/>
+        <xsl:variable name="utcDateTime" select="adjust-dateTime-to-timezone($dateTime, xs:dayTimeDuration('PT0H'))"/>
+        <xsl:variable name="year" select="year-from-dateTime($utcDateTime)"/>
+        <xsl:variable name="standardOffset" as="xs:integer" select="px:utc-offset-for-longitude($longitude)"/>
+        <xsl:variable name="daylightOffset" select="$standardOffset + 1"/>
+        <xsl:choose>
+            <xsl:when test="$region = 'US'">
+                <xsl:variable name="marchFirst" select="xs:date(concat($year, '-03-01'))"/>
+                <xsl:variable name="marchFirstSundayOffset" select="(7 - px:weekday-number($marchFirst)) mod 7"/>
+                <xsl:variable name="daylightStartDate" select="$marchFirst + xs:dayTimeDuration(concat('P', $marchFirstSundayOffset + 7, 'D'))"/>
+                <xsl:variable name="novemberFirst" select="xs:date(concat($year, '-11-01'))"/>
+                <xsl:variable name="daylightEndSundayOffset" select="(7 - px:weekday-number($novemberFirst)) mod 7"/>
+                <xsl:variable name="daylightEndDate" select="$novemberFirst + xs:dayTimeDuration(concat('P', $daylightEndSundayOffset, 'D'))"/>
+                <xsl:variable name="daylightStart" select="
+                    xs:dateTime(concat(format-date($daylightStartDate, '[Y0001]-[M01]-[D01]'), 'T02:00:00', px:timezone-suffix($standardOffset)))
+                "/>
+                <xsl:variable name="daylightEnd" select="
+                    xs:dateTime(concat(format-date($daylightEndDate, '[Y0001]-[M01]-[D01]'), 'T02:00:00', px:timezone-suffix($daylightOffset)))
+                "/>
+                <xsl:sequence select="
+                    adjust-dateTime-to-timezone(
+                        $utcDateTime,
+                        px:timezone-duration(
+                            if ($utcDateTime ge $daylightStart and $utcDateTime lt $daylightEnd)
+                            then $daylightOffset
+                            else $standardOffset
+                        )
+                    )
+                "/>
+            </xsl:when>
+            <xsl:when test="$region = 'UK' or $region = 'DE'">
+                <xsl:variable name="marchLastDay" select="xs:date(concat($year, '-03-31'))"/>
+                <xsl:variable name="octoberLastDay" select="xs:date(concat($year, '-10-31'))"/>
+                <xsl:variable name="daylightStartDate" select="$marchLastDay - xs:dayTimeDuration(concat('P', px:weekday-number($marchLastDay), 'D'))"/>
+                <xsl:variable name="daylightEndDate" select="$octoberLastDay - xs:dayTimeDuration(concat('P', px:weekday-number($octoberLastDay), 'D'))"/>
+                <xsl:variable name="daylightStart" select="xs:dateTime(concat(format-date($daylightStartDate, '[Y0001]-[M01]-[D01]'), 'T01:00:00Z'))"/>
+                <xsl:variable name="daylightEnd" select="xs:dateTime(concat(format-date($daylightEndDate, '[Y0001]-[M01]-[D01]'), 'T01:00:00Z'))"/>
+                <xsl:sequence select="
+                    adjust-dateTime-to-timezone(
+                        $utcDateTime,
+                        px:timezone-duration(
+                            if ($utcDateTime ge $daylightStart and $utcDateTime lt $daylightEnd)
+                            then $daylightOffset
+                            else $standardOffset
+                        )
+                    )
+                "/>
+            </xsl:when>
+            <xsl:otherwise>
+                <xsl:message terminate="yes">Unsupported date/time region: <xsl:value-of select="$region"/></xsl:message>
             </xsl:otherwise>
         </xsl:choose>
     </xsl:function>
